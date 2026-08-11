@@ -16,6 +16,7 @@ public class CategoryController {
     @Autowired
     private ItemService itemService;
 
+    // used to fill the category dropdown on the frontend
     @GetMapping
     public List<Category> getCategories() {
         return itemService.getAllCategories();

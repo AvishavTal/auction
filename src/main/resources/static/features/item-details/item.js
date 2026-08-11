@@ -1,90 +1,34 @@
-/**
- * @file item.js
- * @module item-details
- * @description Item Details & Live Bidding Controller.
- *              Manages detailed product view rendering, active auction countdown tickers,
- *              client-side watchlist persistence, manual and proxy bid submission workflows,
- *              and recent bidding history rendering via backend REST APIs.
- * @requires ../../shared/js/layout.js:injectNavbar
- * @requires ../../shared/js/api.js:getItemById,placeBid,getImageUrl
- */
-
 import { injectNavbar } from '../../shared/js/layout.js';
 import { getItemById, placeBid, getImageUrl } from '../../shared/js/api.js';
 
-/* ============================================================================
-   DOM Element References
-   ============================================================================ */
-
-/** @type {HTMLElement} Container element for status and validation alert messages. */
 const uiMessage = document.getElementById('uiMessage');
-
-/** @type {HTMLButtonElement} Submit button control for bid form submission. */
 const submitBidBtn = document.getElementById('submitBidBtn');
-
-/** @type {HTMLFormElement} Form element capturing manual and proxy bid inputs. */
 const bidForm = document.getElementById('bidForm');
-
-/** @type {HTMLButtonElement} Toggle button for adding/removing items from watchlist. */
 const watchlistBtn = document.getElementById('watchlistBtn');
 
-/* ============================================================================
-   Module State Management
-   ============================================================================ */
-
-/** 
- * Stores the active product entity retrieved from the API.
- * @type {Object|null} 
- */
 let currentItem = null;
-
-/** 
- * Interval timer handle for continuous countdown clock updates.
- * @type {number|null} 
- */
 let countdownInterval = null;
 
-/* ============================================================================
-   Core Functions & Business Logic
-   ============================================================================ */
-
-/**
- * Displays operational status alerts or error messages to the end-user.
- *
- * @param {string} text - The informative text or error message to display.
- * @param {boolean} [isError=false] - Toggles error visual state vs. success state.
- * @returns {void}
- */
+// show a message box, red if error
 function showStatus(text, isError = false) {
     uiMessage.textContent = text;
     uiMessage.className = `ui-message ${isError ? 'error' : 'success'}`;
     uiMessage.style.display = 'block';
 }
 
-/**
- * Extracts the product identifier from URL query string parameters (`?id=XYZ`).
- *
- * @returns {string|null} The product ID if found, otherwise `null`.
- */
+// get ?id=... from the url
 function getProductId() {
     const params = new URLSearchParams(window.location.search);
     return params.get('id');
 }
 
-/**
- * Calculates time remaining until auction expiration and updates the countdown display node.
- * Automatically disables bidding controls once time expires.
- *
- * @param {string} endTimeStr - ISO date string specifying the auction end timestamp.
- * @returns {void}
- */
+// updates the countdown text, disables bidding when time is up
 function updateTimer(endTimeStr) {
     const endTime = new Date(endTimeStr).getTime();
     const now = new Date().getTime();
     const diff = endTime - now;
     const timerDisplay = document.getElementById('countdown');
 
-    // Handle auction expiration state
     if (diff <= 0) {
         timerDisplay.textContent = "המכרז נסגר";
         if (submitBidBtn) submitBidBtn.disabled = true;
@@ -94,23 +38,17 @@ function updateTimer(endTimeStr) {
         return;
     }
 
-    // Convert millisecond delta into HH:MM:SS format
     const h = Math.floor(diff / (1000 * 60 * 60));
     const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
     const s = Math.floor((diff % (1000 * 60)) / 1000);
     timerDisplay.textContent = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
-/**
- * Evaluates item presence in local storage watchlist and updates button labels and visual states.
- *
- * @param {number|string} itemId - The unique identifier of the active auction item.
- * @returns {void}
- */
+// updates the watchlist button text/style based on localStorage
 function renderWatchlistButton(itemId) {
     const watchlist = JSON.parse(localStorage.getItem('user_watchlist')) || [];
     const isWatched = watchlist.includes(String(itemId));
-    
+
     if (isWatched) {
         watchlistBtn.textContent = '❌ הסר מרשימת מעקב';
         watchlistBtn.classList.add('watching');
@@ -120,11 +58,7 @@ function renderWatchlistButton(itemId) {
     }
 }
 
-/**
- * Toggles presence of the active item inside local storage watchlist array.
- *
- * @returns {void}
- */
+// add/remove the current item from the watchlist saved in localStorage
 function handleWatchlistToggle() {
     if (!currentItem) return;
     let watchlist = JSON.parse(localStorage.getItem('user_watchlist')) || [];
@@ -141,33 +75,19 @@ function handleWatchlistToggle() {
     renderWatchlistButton(currentItem.id);
 }
 
-/**
- * Renders product details, media assets, current prices, and bid history table into DOM.
- *
- * @param {Object} item - Detailed product entity retrieved from API.
- * @param {number} item.id - Product unique ID.
- * @param {string} item.title - Product title.
- * @param {string} item.description - Product detailed description.
- * @param {number} [item.currentPrice] - Current highest bid amount.
- * @param {number} item.startingPrice - Default starting price.
- * @param {Array<{imageUrl: string}>} [item.images] - Product image collection.
- * @param {Array<{username: string, amount: number, isProxy: boolean, bidTime: string}>} [item.lastBids] - Recent bid history records.
- * @returns {void}
- */
+// fill in the product details, image and bid history table
 function renderProduct(item) {
     const activePrice = item.currentPrice || item.startingPrice;
     document.getElementById('itemTitle').textContent = item.title;
     document.getElementById('itemDescription').textContent = item.description;
     document.getElementById('currentPrice').textContent = activePrice.toLocaleString();
-    
-    // Resolve product media URL or populate placeholder
+
     if (item.images && item.images.length > 0) {
         document.getElementById('itemImage').src = getImageUrl(item.images[0].imageUrl);
     } else {
         document.getElementById('itemImage').src = '../../shared/components/placeholder.png';
     }
 
-    // Populate bid history table
     const historyTable = document.getElementById('bidsHistoryTable');
     if (item.lastBids && item.lastBids.length > 0) {
         historyTable.innerHTML = item.lastBids.map(bid => `
@@ -182,18 +102,10 @@ function renderProduct(item) {
     }
 }
 
-/**
- * Handles bid form submission, validating input parameters, verifying active session state,
- * and dispatching the bidding transaction payload to the API.
- *
- * @async
- * @param {SubmitEvent} event - The native DOM submit event object.
- * @returns {Promise<void>}
- */
+// handles the bid form, validates and sends the bid to the server
 async function onBidSubmit(event) {
     event.preventDefault();
 
-    // Session validation check
     const currentUser = JSON.parse(localStorage.getItem('currentUser'));
     if (!currentUser || !currentUser.id) {
         showStatus('עליך להיות מחובר למערכת על מנת לבצע הצעה במכרז.', true);
@@ -205,28 +117,22 @@ async function onBidSubmit(event) {
     const proxyAmount = parseFloat(document.getElementById('proxyAmount').value);
     const activePrice = currentItem.currentPrice || currentItem.startingPrice;
 
-    // Validation: Require at least one amount input
+    // need at least one of the two amounts
     if (isNaN(manualAmount) && isNaN(proxyAmount)) {
         showStatus('אנא הזן סכום הצעה או מקסימום אוטומטי', true);
         return;
     }
-    
-    // Validation: Manual bid must exceed current active price
+
     if (!isNaN(manualAmount) && manualAmount <= activePrice) {
         showStatus(`סכום ההצעה חייב להיות גבוה מהמחיר הנוכחי (${activePrice.toLocaleString()} ש"ח)`, true);
         return;
     }
 
-    // Disable submission button during network request
     submitBidBtn.disabled = true;
     submitBidBtn.textContent = 'מעבד הצעה...';
     uiMessage.style.display = 'none';
 
     try {
-        /**
-         * Bid payload structured according to backend API specifications.
-         * @type {{itemId: number, userId: number, amount: number, maxProxyAmount: (number|null)}}
-         */
         const bidPayload = {
             itemId: currentItem.id,
             userId: currentUser.id,
@@ -236,23 +142,18 @@ async function onBidSubmit(event) {
 
         await placeBid(bidPayload);
         showStatus('ההצעה התקבלה בהצלחה!');
-        
-        // Refresh page to sync view with updated state
+
+        // just reload the page to see updated price/history
         setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
-        console.error('Bidding orchestration transaction failed:', err);
+        console.error('bid failed:', err);
         showStatus(`שגיאה: ${err.message}`, true);
         submitBidBtn.disabled = false;
         submitBidBtn.textContent = 'בצע הצעה';
     }
 }
 
-/**
- * Initializes item view components on page load.
- *
- * @async
- * @returns {Promise<void>}
- */
+// runs on page load, loads the item and starts the countdown
 async function init() {
     await injectNavbar();
     const id = getProductId();
@@ -265,19 +166,14 @@ async function init() {
         currentItem = await getItemById(id);
         renderProduct(currentItem);
         renderWatchlistButton(currentItem.id);
-        
-        // Start live countdown ticker
+
         updateTimer(currentItem.endTime);
         countdownInterval = setInterval(() => updateTimer(currentItem.endTime), 1000);
     } catch (err) {
-        console.error('Screen 3 component initialization failure state:', err);
+        console.error(err);
         showStatus('טעינת המוצר נכשלה. וודא שהשרת פועל.', true);
     }
 }
-
-/* ============================================================================
-   Event Listener Registrations
-   ============================================================================ */
 
 document.addEventListener('DOMContentLoaded', init);
 

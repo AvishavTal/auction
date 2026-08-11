@@ -22,7 +22,7 @@ public class Bid {
 
     private Long userId;
     private Double amount;
-    private Double maxProxyAmount;
+    private Double maxProxyAmount; // ceiling for auto bidding, null if not a proxy bid
     private LocalDateTime bidTime;
-    private boolean proxy;
+    private boolean proxy; // true if this bid was placed automatically by the system
 }

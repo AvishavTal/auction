@@ -29,7 +29,7 @@ public class ItemService {
     private BidService bidService;
 
     public List<Category> getAllCategories() {
-        return categoryRepository.findAll(); // Supports GET /api/categories
+        return categoryRepository.findAll();
     }
 
     public Path resolveFile(String filename) {
@@ -47,7 +47,7 @@ public class ItemService {
             }
 
             Files.copy(file.getInputStream(), root.resolve(filename));
-            return filename; // Path used for ITEM_IMAGES table
+            return filename;
         } catch (IOException e) {
             throw new RuntimeException("Could not store file", e);
         }
@@ -55,12 +55,11 @@ public class ItemService {
 
     @Transactional
     public Item createItem(Item item) {
-        // Business Validation
         if (item.getStartingPrice() == null || item.getStartingPrice() <= 0) {
             throw new IllegalArgumentException("Starting price must be greater than 0");
         }
 
-        // Ensure child ItemImage entities point back to the Item for JPA cascading
+        // need this or the cascade save fails, images point back to their item
         if (item.getImages() != null) {
             item.getImages().forEach(img -> img.setItem(item));
         }
@@ -68,6 +67,7 @@ public class ItemService {
         return itemRepository.save(item);
     }
 
+    // also attaches the last 5 bids, item details page needs them
     public Optional<Item> findById(Long id) {
         return itemRepository.findById(id).map(item -> {
             item.setLastBids(bidService.getLastBids(item));
@@ -83,6 +83,7 @@ public class ItemService {
         return itemRepository.findAll();
     }
 
+    // builds the query dynamically, only adds filters that were actually given
     public List<Item> search(String keyword, Long categoryId, Double minPrice, Double maxPrice) {
         List<Specification<Item>> specs = new ArrayList<>();
 

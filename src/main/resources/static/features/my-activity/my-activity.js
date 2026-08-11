@@ -1,32 +1,8 @@
-/**
- * @file my-activity.js
- * @module my-activity
- * @description User Activity Controller Module.
- *              Manages user activity views, including submitted bids, published listings,
- *              won auctions, and watchlists. Handles asynchronous data fetching from backend APIs,
- *              session storage state persistence for active tabs, image URL normalization,
- *              and dynamic card grid rendering.
- * @requires ../../shared/js/layout.js:injectNavbar
- * @requires ../../shared/js/api.js:getImageUrl
- */
-
 import { injectNavbar } from '../../shared/js/layout.js';
 import { getImageUrl } from '../../shared/js/api.js';
 
-/**
- * Base URL for REST API requests.
- * @constant {string}
- */
 const API_BASE_URL = 'http://localhost:8080/api';
 
-/* ============================================================================
-   Module State Management
-   ============================================================================ */
-
-/**
- * In-memory data cache holding activity categories fetched from the server and local storage.
- * @type {{bids: Array<Object>, sales: Array<Object>, wins: Array<Object>, watchlist: Array<Object>}}
- */
 let activityCache = {
     bids: [],
     sales: [],
@@ -34,21 +10,10 @@ let activityCache = {
     watchlist: []
 };
 
-/** @type {HTMLElement|null} Container node where activity card grids are rendered. */
 let activityGridContainer = null;
-
-/** @type {Array<HTMLButtonElement>} Collection of tab button elements for switching views. */
 let tabButtons = [];
 
-/* ============================================================================
-   Authentication & Data Fetching Helpers
-   ============================================================================ */
-
-/**
- * Retrieves and validates the authenticated user session object from `localStorage`.
- *
- * @returns {{id: (number|string), username: string, fullName: string}|null} Authenticated user session or `null` if invalid/absent.
- */
+// get the logged in user from localStorage, null if not logged in
 function getAuthenticatedUser() {
     try {
         const session = localStorage.getItem('currentUser');
@@ -56,24 +21,18 @@ function getAuthenticatedUser() {
         const parsed = JSON.parse(session);
         return parsed && parsed.id ? parsed : null;
     } catch (error) {
-        console.error('Session Extraction Interrupted:', error);
+        console.error(error);
         return null;
     }
 }
 
-/**
- * Reads bookmarked item IDs from `localStorage` (`user_watchlist`) and performs a batch 
- * fetch to retrieve full item entities for the watchlist cache.
- *
- * @async
- * @returns {Promise<void>}
- */
+// watchlist is just item ids saved in localStorage, so we need to go fetch the actual items
 async function loadLocalWatchlist() {
     try {
         const ids = JSON.parse(localStorage.getItem('user_watchlist') || '[]');
-        if (ids.length === 0) { 
-            activityCache.watchlist = []; 
-            return; 
+        if (ids.length === 0) {
+            activityCache.watchlist = [];
+            return;
         }
         const response = await fetch(`${API_BASE_URL}/items/batch?ids=${ids.join(',')}`);
         activityCache.watchlist = response.ok ? await response.json() : [];
@@ -82,12 +41,7 @@ async function loadLocalWatchlist() {
     }
 }
 
-/**
- * Formats ISO 8601 or date-parseable strings into a full date and time string (`DD/MM/YYYY, HH:MM`) using Hebrew locale conventions.
- *
- * @param {string} dateString - Target date string to format.
- * @returns {string} Formatted date and time string or fallback string on parsing errors.
- */
+// format date to dd/mm/yyyy, hh:mm in hebrew locale
 function formatDateString(dateString) {
     if (!dateString) return '--/--/---- --:--';
     try {
@@ -104,31 +58,13 @@ function formatDateString(dateString) {
     }
 }
 
-/* ============================================================================
-   UI Component Renderers & Grid Controllers
-   ============================================================================ */
-
-/**
- * Constructs an HTML card string for an individual item based on its status and active tab context.
- *
- * @param {Object} item - Item object containing listing details.
- * @param {number|string} item.id - Unique item ID.
- * @param {string} [item.title] - Item title.
- * @param {number|null} [item.currentPrice] - Current highest bid.
- * @param {number} [item.startingPrice] - Initial starting price.
- * @param {string} [item.endTime] - Auction end date string.
- * @param {string} [item.status] - Listing status indicator (e.g., 'SOLD', 'ACTIVE').
- * @param {Array<{imageUrl: string}>} [item.images] - Media assets array.
- * @param {string} tabContext - The active context identifier ('bids', 'sales', 'wins', or 'watchlist').
- * @returns {string} HTML string representing the item card component.
- */
+// build the html card for one item, badge/label depends on which tab we're in
 function createItemCardHTML(item, tabContext) {
     const secureBase64Fallback = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    
+
     const hasImage = item.images && item.images.length > 0 && item.images[0].imageUrl;
     const imageUrl = hasImage ? getImageUrl(item.images[0].imageUrl) : secureBase64Fallback;
-    
-    // Resolve dynamic price state and label
+
     const hasCurrentPrice = item.currentPrice !== null && item.currentPrice !== undefined && item.currentPrice > 0;
     const resolvedPrice = hasCurrentPrice ? item.currentPrice : (item.startingPrice || 0);
     const priceLabel = hasCurrentPrice ? 'הצעה מובילה' : 'מחיר התחלתי';
@@ -147,7 +83,7 @@ function createItemCardHTML(item, tabContext) {
     return `
         <div class="activity-card" data-id="${item.id}">
             <h3>${item.title || 'מוצר ללא כותרת'}</h3>
-            
+
             ${hasImage ? `
             <div class="card-image-wrapper" style="height: 120px; text-align: center; margin-bottom: 10px;">
                 <img src="${imageUrl}" alt="Product image" style="max-height: 100%; max-width: 100%; object-fit: contain;"
@@ -156,21 +92,15 @@ function createItemCardHTML(item, tabContext) {
 
             <p>${priceLabel}: <strong>${resolvedPrice.toLocaleString()} ש"ח</strong></p>
             <p>סיום: <span>${formatDateString(item.endTime)}</span></p>
-            
+
             <span class="status-badge ${badgeClass}">${badgeText}</span>
-            
+
             <a href="../item-details/index.html?id=${item.id}" class="btn-action-link">צפה בפרטים</a>
         </div>
     `;
 }
 
-/**
- * Clears and populates the main activity grid container with item cards or an empty state warning.
- *
- * @param {Array<Object>} list - Collection of item entities to render.
- * @param {string} tabContext - Context string identifying current active tab category.
- * @returns {void}
- */
+// render the given list of items into the grid, or show empty message
 function renderGrid(list, tabContext) {
     if (!activityGridContainer) return;
 
@@ -186,15 +116,7 @@ function renderGrid(list, tabContext) {
     activityGridContainer.innerHTML = list.map(item => createItemCardHTML(item, tabContext)).join('');
 }
 
-/* ============================================================================
-   Tab Navigation & State Persistence
-   ============================================================================ */
-
-/**
- * Restores visual active state on tab buttons based on key saved in `sessionStorage`.
- *
- * @returns {void}
- */
+// keep the same tab selected after a page refresh
 function restoreActiveTab() {
     const savedTabId = sessionStorage.getItem('activeActivityTab');
     if (savedTabId) {
@@ -206,18 +128,13 @@ function restoreActiveTab() {
     }
 }
 
-/**
- * Binds event listeners to tab navigation buttons and commits active selection changes to `sessionStorage`.
- *
- * @returns {void}
- */
+// clicking a tab switches the grid and saves the choice for later
 function bindTabNavigation() {
     tabButtons.forEach(button => {
         button.addEventListener('click', () => {
             tabButtons.forEach(btn => btn.classList.remove('active'));
             button.classList.add('active');
 
-            // Persist selected tab ID in session storage
             sessionStorage.setItem('activeActivityTab', button.id);
 
             let targetKey = 'bids';
@@ -230,17 +147,7 @@ function bindTabNavigation() {
     });
 }
 
-/* ============================================================================
-   Data Synchronization & Lifecycle Orchestration
-   ============================================================================ */
-
-/**
- * Asynchronously retrieves user activity datasets (`bids`, `sales`, `wins`) from backend API,
- * loads local watchlists, and triggers initial grid rendering based on active tab state.
- *
- * @async
- * @returns {Promise<void>}
- */
+// load bids/sales/wins from the server + watchlist from localStorage, then render
 async function fetchUserActivityData() {
     const userSession = getAuthenticatedUser();
 
@@ -256,19 +163,17 @@ async function fetchUserActivityData() {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP transaction breakdown state: ${response.status}`);
+            throw new Error(`activity fetch failed: ${response.status}`);
         }
 
         const data = await response.json();
 
-        // Assign response arrays to internal cache
         activityCache.bids = data.bids || [];
         activityCache.sales = data.sales || [];
         activityCache.wins = data.wins || [];
-        
+
         await loadLocalWatchlist();
 
-        // Identify currently active tab button to resolve initial key
         const activeTab = document.querySelector('.activity-tabs .tab-btn.active');
         let initialKey = 'bids';
         if (activeTab) {
@@ -280,7 +185,7 @@ async function fetchUserActivityData() {
         renderGrid(activityCache[initialKey], initialKey);
 
     } catch (error) {
-        console.error('Data flow mapping halted:', error);
+        console.error(error);
         if (activityGridContainer) {
             activityGridContainer.innerHTML = `
                 <div class="no-activity-message" style="color: red; border-color: red;">
@@ -290,10 +195,6 @@ async function fetchUserActivityData() {
         }
     }
 }
-
-/* ============================================================================
-   DOM Initialization
-   ============================================================================ */
 
 document.addEventListener('DOMContentLoaded', () => {
     activityGridContainer = document.getElementById('activityGrid');
