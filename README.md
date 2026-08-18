@@ -22,8 +22,5 @@ uv run seed.py
 
 ## notes
 
-- soft close - if someone bids in the last 5 min the auction gets +5 min, so people can't just snipe at the last second
 - proxy bidding runs async through activemq, resolves after the bid transaction commits
-- scheduler checks for expired auctions every 60 sec and picks the winner
 - there's a `/api/items/{id}/expire-now` endpoint for testing without waiting a minute
-- no tests, ran out of time
