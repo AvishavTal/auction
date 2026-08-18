@@ -20,6 +20,12 @@ to seed some items so the gallery isn't empty:
 uv run seed.py
 ```
 
+## trying it out
+
+1. register a user at /features/auth
+2. publish an item (or run seed.py for demo data instead)
+3. open it in another browser / incognito, register a second user, place a bid
+
 ## notes
 
 - proxy bidding runs async through activemq, resolves after the bid transaction commits
