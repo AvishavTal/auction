@@ -1,26 +1,6 @@
-/**
- * ============================================================================
- * Shared Layout Engine & Navigation Manager
- * ============================================================================
- *
- * @file layout.js
- * @module shared/layout
- * @description Shared layout engine module. Provides client-side route protection
- *              guards (`requireLogin`) and dynamic navbar injection (`injectNavbar`)
- *              that adapts navigation links based on user authentication state in `localStorage`.
- */
+// shared navbar + login guard, used by every page
 
-/* ============================================================================
-   1. Route Protection & Auth Guards
-   ============================================================================ */
-
-/**
- * Asserts user authentication status via `localStorage`.
- * If the user is unauthenticated, redirects the browser to the authentication view (`../auth/index.html`).
- *
- * @function requireLogin
- * @returns {boolean} Returns `true` if the session is authenticated; otherwise redirects and returns `false`.
- */
+// if user is not logged in, kick them to the login page
 export function requireLogin() {
     if (localStorage.getItem('isLoggedIn') !== 'true') {
         window.location.href = '../auth/index.html';
@@ -29,19 +9,7 @@ export function requireLogin() {
     return true;
 }
 
-/* ============================================================================
-   2. Dynamic Layout Injection Services
-   ============================================================================ */
-
-/**
- * Dynamically builds and injects the global navigation header into `#navbar-placeholder`.
- * Renders user greeting, activity links, and logout controls for authenticated users,
- * or login/registration prompts for guest users. Attaches session termination event listeners.
- *
- * @async
- * @function injectNavbar
- * @returns {Promise<void>}
- */
+// builds the navbar html and puts it in the page, changes based on login state
 export async function injectNavbar() {
     const placeholder = document.getElementById('navbar-placeholder');
     if (!placeholder) return;
@@ -78,6 +46,7 @@ export async function injectNavbar() {
     if (isLoggedIn) {
         const logoutBtn = document.getElementById('logoutBtn');
         if (logoutBtn) {
+            // clear the session and go back to login
             logoutBtn.addEventListener('click', () => {
                 localStorage.removeItem('isLoggedIn');
                 localStorage.removeItem('currentUser');

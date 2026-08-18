@@ -22,6 +22,7 @@ public class ProxyBiddingConsumer {
     @Autowired
     private BidRepository bidRepository;
 
+    // runs after a bid is placed, figures out if any proxy bid needs to auto-raise
     @JmsListener(destination = "auction.proxy")
     @Transactional
     public void resolveProxyBids(Long itemId) {

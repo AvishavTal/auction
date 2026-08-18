@@ -18,6 +18,7 @@ public class BidController {
     @Autowired
     private BidService bidService;
 
+    // body comes as a Map instead of a DTO, just because it's small and easier this way
     @PostMapping
     public ResponseEntity<?> placeBid(@RequestBody Map<String, Object> body) {
         try {
@@ -33,6 +34,7 @@ public class BidController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (ObjectOptimisticLockingFailureException | OptimisticLockException e) {
+            // two people bid at the same time, item version changed under us
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("message", "הצעה אחרת התקבלה ברגע זה — אנא רענן ונסה שוב"));
         }

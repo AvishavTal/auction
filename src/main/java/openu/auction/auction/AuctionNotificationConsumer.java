@@ -12,6 +12,7 @@ public class AuctionNotificationConsumer {
     @Autowired
     private JavaMailSender mailSender;
 
+    // listens for auction-closed events and sends the right email per type
     @JmsListener(destination = "auction.notify")
     public void onNotification(NotificationEvent event) {
         if (event.getToEmail() == null) return;

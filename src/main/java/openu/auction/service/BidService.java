@@ -31,6 +31,7 @@ public class BidService {
     @Autowired
     private ProxyBiddingProducer proxyBiddingProducer;
 
+    // handles both a normal bid and a proxy (auto) bid, amount or maxProxyAmount can be null
     @Transactional
     public Bid placeBid(Long itemId, Long userId, Double amount, Double maxProxyAmount) {
         Item item = itemRepository.findById(itemId)
@@ -82,6 +83,7 @@ public class BidService {
         return saved;
     }
 
+    // last 5 bids for the item page, with usernames instead of just ids
     public List<Map<String, Object>> getLastBids(Item item) {
         return bidRepository.findTop5ByItemOrderByBidTimeDesc(item)
                 .stream()

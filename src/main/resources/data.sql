@@ -1,7 +1,7 @@
 -- data.sql
-INSERT INTO categories (name) VALUES ('Electronics') ON CONFLICT (name) DO NOTHING;
-INSERT INTO categories (name) VALUES ('Collectibles') ON CONFLICT (name) DO NOTHING;
-INSERT INTO categories (name) VALUES ('Fashion') ON CONFLICT (name) DO NOTHING;
-INSERT INTO categories (name) VALUES ('Home & Garden') ON CONFLICT (name) DO NOTHING;
-INSERT INTO categories (name) VALUES ('Toys & Hobbies') ON CONFLICT (name) DO NOTHING;
-INSERT INTO categories (name) VALUES ('Art') ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name) VALUES ('אלקטרוניקה') ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name) VALUES ('פריטי אספנות') ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name) VALUES ('אופנה') ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name) VALUES ('בית וגן') ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name) VALUES ('צעצועים ותחביבים') ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name) VALUES ('אמנות') ON CONFLICT (name) DO NOTHING;

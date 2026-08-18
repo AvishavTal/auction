@@ -20,12 +20,14 @@ public class MediaController {
     @Autowired
     private ItemService itemService;
 
+    // upload image, returns just the filename so it can be stored on the item
     @PostMapping("/upload")
     public ResponseEntity<Map<String, String>> upload(@RequestParam("file") MultipartFile file) {
         String filename = itemService.saveFile(file);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("imagePath", filename));
     }
 
+    // serves the actual image file back from disk
     @GetMapping("/{filename}")
     public ResponseEntity<Resource> getImage(@PathVariable String filename) {
         try {

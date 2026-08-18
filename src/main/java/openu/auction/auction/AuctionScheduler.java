@@ -31,6 +31,7 @@ public class AuctionScheduler {
     @Autowired
     private AuctionNotificationProducer notificationProducer;
 
+    // runs every minute, closes auctions that passed their end time and picks a winner
     @Scheduled(fixedRate = 60000)
     @Transactional
     public void closeExpiredAuctions() {
